@@ -1,0 +1,70 @@
+#!/bin/bash
+ENV_FILE="/etc/environment"
+NVIDIA_CONTENT=$(printf "__NV_PRIME_RENDER_OFFLOAD=1\n__GLX_VENDOR_LIBRARY_NAME=nvidia")
+
+prompt_reboot() {
+    echo "ready"
+    read -p "reboot now? [y/n] " choice
+    case "$choice" in 
+        y|Y ) reboot ;;
+        n|N ) exit 0 ;;
+        * ) exit 0 ;;
+    esac
+}
+
+if [ $# -eq 0 ]; then
+    echo "-c (current) -h (hybrid) -n (only nvidia)"
+    exit 0
+fi
+
+case "$1" in
+    -h)
+        if [ "$EUID" -ne 0 ]; then
+            echo "root required"
+            exit 1
+        fi
+        if [ -s "$ENV_FILE" ]; then
+            > "$ENV_FILE"
+            prompt_reboot
+        else
+            read -p "already hybrid. need to reboot? [y/n] " choice
+            case "$choice" in 
+                y|Y ) reboot ;;
+                n|N ) exit 0 ;;
+                 * ) exit 0 ;;
+            esac
+        fi
+        ;;
+        
+    -n)
+        if [ "$EUID" -ne 0 ]; then
+            echo "root required"
+            exit 1
+        fi
+        CURRENT_CONTENT=$(cat "$ENV_FILE" 2>/dev/null)
+        if [ "$CURRENT_CONTENT" = "$NVIDIA_CONTENT" ]; then
+            read -p "already nvidia. need to reboot? [y/n] " choice
+            case "$choice" in 
+                y|Y ) reboot ;;
+                n|N ) exit 0 ;;
+                 * ) exit 0 ;;
+             esac
+        else
+            echo "$NVIDIA_CONTENT" > "$ENV_FILE"
+            prompt_reboot
+        fi
+        ;;
+	
+    -c)
+        if command -v glxinfo >/dev/null 2>&1; then
+            glxinfo | grep "OpenGL vendor"
+        else
+            echo "vout -c requires glxinfo"
+        fi
+        ;;
+    *)
+
+        echo "-c (current) -h (hybrid) -n (only nvidia)"
+        exit 1
+        ;;
+esac
